@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<title>Dublin Cycling and Bus Stop Map</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<style>
+body {margin:0;}
+#map{height:100vh;width:100%;}
+</style>
+
+</head>
+<body>
+
+<div id="map"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet-omnivore/leaflet-omnivore.min.js"></script>
+<script src="https://unpkg.com/@turf/turf/turf.min.js"></script>
+
+<script>
+
+// Map
+var map = L.map('map').setView([53.35,-6.26],11);
+
+// Basemap
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+ attribution:'© OpenStreetMap'
+}).addTo(map);
+
+
+// Layers
+var cyclingLayer = L.layerGroup();
+var busStopsLayer = L.layerGroup();
+var bufferLayer = L.layerGroup();
+
+
+// Load cycling KML
+omnivore.kml('data/bikelife_final_data_issue-v2_210817.kml')
+.on('ready', function(){
+
+ this.eachLayer(function(layer){
+
+  layer.setStyle({
+   color:'green',
+   weight:3
+  });
+
+  cyclingLayer.addLayer(layer);
+
+ });
+
+});
+
+
+// Load bus stops
+fetch('data/Counth_Dublin.json')
+.then(response => response.json())
+.then(data => {
+
+ data.elements.forEach(function(el){
+
+  if(el.type==="node"){
+
+   var lat = el.lat;
+   var lon = el.lon;
+
+   // Bus stop marker
+   var marker = L.circleMarker([lat,lon],{
+    radius:4,
+    color:'blue',
+    fillColor:'blue',
+    fillOpacity:1
+   });
+
+   if(el.tags && el.tags.name){
+    marker.bindPopup(el.tags.name);
+   }
+
+   busStopsLayer.addLayer(marker);
+
+
+   // Create 400m buffer
+   var pt = turf.point([lon,lat]);
+
+   var buffer = turf.buffer(pt,0.4,{
+    units:'kilometers'
+   });
+
+   L.geoJSON(buffer,{
+    style:{
+     color:'blue',
+     fillColor:'blue',
+     fillOpacity:0.15,
+     weight:1
+    }
+   }).addTo(bufferLayer);
+
+  }
+
+ });
+
+});
+
+
+// Add layers
+cyclingLayer.addTo(map);
+busStopsLayer.addTo(map);
+bufferLayer.addTo(map);
+
+
+// Layer control
+L.control.layers(null,{
+ "Cycling Paths":cyclingLayer,
+ "Bus Stops":busStopsLayer,
+ "400m Bus Stop Buffer":bufferLayer
+},{collapsed:false}).addTo(map);
+
+</script>
+
+</body>
+</html>

@@ -2,12 +2,12 @@
 <html>
 <head>
 <meta charset="utf-8"/>
-<title>Dublin Cycling and Bus Stop Map</title>
+<title>Dublin Cycling and Bus Stops</title>
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
 
 <style>
-body {margin:0;}
+body{margin:0;}
 #map{height:100vh;width:100%;}
 </style>
 
@@ -20,12 +20,30 @@ body {margin:0;}
 <script src="https://unpkg.com/leaflet-omnivore/leaflet-omnivore.min.js"></script>
 <script src="https://unpkg.com/@turf/turf/turf.min.js"></script>
 
+
+<!-- BUS STOPS DATA -->
+<script id="busStopsData" type="application/json">
+
+PASTE THE CONTENT OF:
+Counth_Dublin.json
+
+</script>
+
+
+<!-- CYCLING PATHS DATA -->
+<script id="cyclingData" type="application/xml">
+
+PASTE THE CONTENT OF:
+bikelife_final_data_issue-v2_210817.kml
+
+</script>
+
+
 <script>
 
 // Map
 var map = L.map('map').setView([53.35,-6.26],11);
 
-// Basemap
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
  attribution:'© OpenStreetMap'
 }).addTo(map);
@@ -37,70 +55,60 @@ var busStopsLayer = L.layerGroup();
 var bufferLayer = L.layerGroup();
 
 
-// Load cycling KML
-omnivore.kml('data/bikelife_final_data_issue-v2_210817.kml')
-.on('ready', function(){
+// READ KML FROM HTML
+var kmlText = document.getElementById("cyclingData").textContent;
 
- this.eachLayer(function(layer){
+var parser = new DOMParser();
+var kml = parser.parseFromString(kmlText,"text/xml");
 
-  layer.setStyle({
-   color:'green',
-   weight:3
-  });
+var cycling = omnivore.kml.parse(kml);
 
-  cyclingLayer.addLayer(layer);
-
+cycling.eachLayer(function(layer){
+ layer.setStyle({
+  color:"green",
+  weight:3
  });
-
+ cyclingLayer.addLayer(layer);
 });
 
 
-// Load bus stops
-fetch('data/Counth_Dublin.json')
-.then(response => response.json())
-.then(data => {
+// READ BUS STOP JSON FROM HTML
+var busData = JSON.parse(
+ document.getElementById("busStopsData").textContent
+);
 
- data.elements.forEach(function(el){
 
-  if(el.type==="node"){
+busData.elements.forEach(function(el){
 
-   var lat = el.lat;
-   var lon = el.lon;
+ if(el.type==="node"){
 
-   // Bus stop marker
-   var marker = L.circleMarker([lat,lon],{
-    radius:4,
-    color:'blue',
-    fillColor:'blue',
-    fillOpacity:1
-   });
+  var lat = el.lat;
+  var lon = el.lon;
 
-   if(el.tags && el.tags.name){
-    marker.bindPopup(el.tags.name);
+  var marker = L.circleMarker([lat,lon],{
+   radius:4,
+   color:"blue",
+   fillColor:"blue",
+   fillOpacity:1
+  });
+
+  busStopsLayer.addLayer(marker);
+
+  // 400m buffer
+  var pt = turf.point([lon,lat]);
+
+  var buffer = turf.buffer(pt,0.4,{units:"kilometers"});
+
+  L.geoJSON(buffer,{
+   style:{
+    color:"blue",
+    fillColor:"blue",
+    fillOpacity:0.15,
+    weight:1
    }
+  }).addTo(bufferLayer);
 
-   busStopsLayer.addLayer(marker);
-
-
-   // Create 400m buffer
-   var pt = turf.point([lon,lat]);
-
-   var buffer = turf.buffer(pt,0.4,{
-    units:'kilometers'
-   });
-
-   L.geoJSON(buffer,{
-    style:{
-     color:'blue',
-     fillColor:'blue',
-     fillOpacity:0.15,
-     weight:1
-    }
-   }).addTo(bufferLayer);
-
-  }
-
- });
+ }
 
 });
 
